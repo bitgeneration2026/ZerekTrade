@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZerekTrade — ИИ + BG_FakeMagic</title>
+<script src="https://unpkg.com/klinecharts@9.8.10/dist/umd/klinecharts.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,sans-serif;background:#0b1020;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
+  header{display:flex;gap:6px;padding:8px;background:#111827;flex-wrap:wrap;align-items:center}
+  select,button,input{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 9px;font-size:13px}
+  button:active{opacity:.7}
+  #chart{width:100%;height:40vh;min-height:250px}
+  .inds{display:flex;gap:6px;padding:8px;overflow-x:auto;background:#111827;white-space:nowrap}
+  .inds button{flex:0 0 auto}
+  .active{background:#2563eb;border-color:#60a5fa}
+  #panel{flex:1;overflow-y:auto;padding:10px;background:#0f172a}
+  .card{background:#1e293b;border-radius:12px;padding:11px;margin-bottom:10px}
+  .sig{font-size:18px;font-weight:bold;margin:5px 0}
+  .buy{color:#22c55e}.sell{color:#ef4444}.wait{color:#f59e0b}
+  .row{display:flex;justify-content:space-between;font-size:12.5px;margin:4px 0;color:#cbd5e1;gap:8px}
+  .tag{font-size:10px;padding:2px 6px;border-radius:6px;background:#334155;color:#38bdf8}
+  .btnrow{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+  .btnrow button{flex:1;padding:9px;font-weight:bold}
+  #botStartBtn{background:#0ea5e9}
+  #botResetBtn{background:#64748b}
+  #botBacktestBtn{background:#2563eb}
+  #aiBtn{width:100%;padding:11px;background:#8b5cf6;color:#fff;border:none;border-radius:10px;font-weight:bold;font-size:14px;margin-top:8px}
+  #aiOut{white-space:pre-wrap;font-size:13px;line-height:1.4;margin-top:7px}
+  #botSummary{font-size:12px;margin-top:6px;line-height:1.45}
+  #botLog{max-height:150px;overflow-y:auto;font-family:monospace;font-size:10.5px;background:#0b1020;border-radius:8px;padding:6px;margin-top:6px;color:#94a3b8}
+  #botLog div{border-bottom:1px solid #1e293b;padding:2px 0}
+  .warn{font-size:10.5px;color:#f87171;margin-top:6px;line-height:1.35}
+  .params{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .params label{font-size:10.5px;color:#94a3b8;display:flex;flex-direction:column;gap:2px}
+  .params input{width:64px;padding:4px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <strong style="color:#38bdf8">ZerekTrade</strong>
+  <select id="sym" onchange="load()">
+    <option value="BTCUSDT">BTC/USDT</option>
+    <option value="ETHUSDT">ETH/USDT</option>
+    <option value="SOLUSDT">SOL/USDT</option>
+    <option value="BNBUSDT">BNB/USDT</option>
+  </select>
+  <select id="tf" onchange="load()">
+    <option value="15m">15м</option>
+    <option value="1h" selected>1сағ</option>
+    <option value="4h">4сағ</option>
+    <option value="1d">1күн</option>
+  </select>
+  <button onclick="load()">↻</button>
+  <span id="liveBadge" style="font-size:11px;color:#22c55e">● LIVE</span>
+</header>
+
+<div id="chart"></div>
+
+<div class="inds">
+  <button onclick="toggleInd('MA',this)" class="active">MA</button>
+  <button onclick="toggleInd('EMA',this)">EMA</button>
+  <button onclick="toggleInd('BOLL',this)">BOLL</button>
+  <button onclick="toggleInd('SAR',this)">SAR</button>
+  <button onclick="toggleInd('VOL',this)" class="active">VOL</button>
+  <button onclick="toggleInd('MACD',this)">MACD</button>
+  <button onclick="toggleInd('RSI',this)">RSI</button>
+  <button onclick="toggleInd('KDJ',this)">KDJ</button>
+  <button onclick="toggleInd('DMI',this)">DMI</button>
+  <button onclick="toggleInd('CCI',this)">CCI</button>
+  <button onclick="toggleInd('OBV',this)">OBV</button>
+  <button onclick="toggleInd('TRIX',this)">TRIX</button>
+  <button onclick="toggleCustom('ST',this)">🆕 SuperTrend</button>
+  <button onclick="toggleCustom('VWAP',this)">🆕 VWAP</button>
+  <button onclick="toggleCustom('SMC',this)">🆕 SMC</button>
+</div>
+
+<div id="panel">
+  <div class="card">
+    <div style="color:#94a3b8;font-size:12.5px">ZerekTrade сигналы <span class="tag">жаңа индикаторлар</span></div>
+    <div id="sig" class="sig wait">Жүктелуде...</div>
+    <div class="row"><span>SuperTrend</span><b id="stVal">-</b></div>
+    <div class="row"><span>VWAP</span><b id="vwapVal">-</b></div>
+    <div class="row"><span>SMC құрылым</span><b id="smcVal">-</b></div>
+    <div class="row"><span>Тренд (MA20/50)</span><b id="trend">-</b></div>
+    <div class="row"><span>RSI (14)</span><b id="rsi">-</b></div>
+    <div class="row"><span>MACD</span><b id="macd">-</b></div>
+    <div class="row"><span>Қолдау / Қарсылық</span><b id="sr">-</b></div>
+  </div>
+
+  <div class="card">
+    <div style="color:#94a3b8;font-size:12.5px">Нарық сезімі (тегін)</div>
+    <div class="row"><span>Fear & Greed</span><b id="fg">Жүктелуде...</b></div>
+    <div class="row"><span>Funding Rate</span><b id="funding">-</b></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span style="color:#38bdf8;font-weight:bold">BG_FakeMagic v4.1</span>
+      <span class="tag" id="botStatus">ӨШІРУЛІ</span>
+    </div>
+    <div class="row"><span>RSI сигналы (55/45)</span><b id="botSig">-</b></div>
+    <div class="row"><span>Кезекті лот</span><b id="botLot">0.010</b></div>
+    <div class="row"><span>Баланс / Equity</span><b id="botBal">$1000.00 / $1000.00</b></div>
+    <div class="row"><span>Сделкалар / Винрейт</span><b id="botStats">0 / 0.0%</b></div>
+
+    <div class="params">
+      <label>Start lot<input type="number" id="inpStartLot" value="0.01" step="0.01"></label>
+      <label>Mult<input type="number" id="inpMult" value="1.5" step="0.1"></label>
+      <label>Max lot<input type="number" id="inpMaxLot" value="1.0" step="0.1"></label>
+      <label>TP pts<input type="number" id="inpTP" value="30"></label>
+      <label>SL pts<input type="number" id="inpSL" value="500"></label>
+      <label>Max pos<input type="number" id="inpMaxPos" value="2"></label>
+    </div>
+
+    <div class="btnrow">
+      <button id="botStartBtn" onclick="toggleBot()">▶ LIVE қосу</button>
+      <button id="botResetBtn" onclick="resetBot()">↺ Reset</button>
+      <button id="botBacktestBtn" onclick="runBotBacktest()">🧪 Бэктест</button>
+    </div>
+
+    <div id="botSummary"></div>
+    <div id="botLog"></div>
+    <div class="warn">⚠️ TP 30 / SL 500 (1:16.7), мартингейл 1.5×, 2 позиция hedge. Тек оқу/демо үшін. Нақты ақшамен қолданба!</div>
+  </div>
+
+  <div class="card">
+    <div style="color:#94a3b8;font-size:12.5px">ИИ стратегиялық талдау</div>
+    <button id="aiBtn" onclick="aiAnalyze()">🤖 ИИ талдау жасау</button>
+    <div id="aiOut"></div>
+  </div>
+</div>
+
+<script>
+const chart = klinecharts.init('chart');
+chart.setStyles({
+  grid:{show:true,horizontal:{color:'#1e293b'},vertical:{color:'#1e293b'}},
+  candle:{bar:{upColor:'#22c55e',downColor:'#ef4444',noChangeColor:'#94a3b8'}}
+});
+window.addEventListener('resize', ()=>chart.resize());
+
+let candles=[], ws=null, indState={MA:true,VOL:true}, custom={ST:false,VWAP:false,SMC:false};
+
+function toggleInd(name, btn){
+  try{
+    if(indState[name]){
+      chart.removeIndicator({name});
+      indState[name]=false; btn.classList.remove('active');
+    }else{
+      const onMain = ['MA','EMA','BOLL','SAR'].includes(name);
+      chart.createIndicator(name, onMain ? false : undefined, onMain ? {id:'candle_pane'} : undefined);
+      indState[name]=true; btn.classList.add('active');
+    }
+  }catch(e){ btn.classList.remove('active'); }
+}
+
+function toggleCustom(key, btn){
+  custom[key]=!custom[key];
+  btn.classList.toggle('active', custom[key]);
+  if(key==='SMC') custom.SMC ? drawSMC() : chart.removeOverlay({groupId:'smc'});
+  if(key==='ST') custom.ST ? drawSuperTrend() : chart.removeOverlay({groupId:'st'});
+  if(key==='VWAP') custom.VWAP ? drawVWAP() : chart.removeOverlay({groupId:'vwap'});
+}
+
+function calcMA(a,n){return a.length<n?null:a.slice(-n).reduce((x,y)=>x+y,0)/n;}
+function calcEMA(a,n){const k=2/(n+1);let e=a[0];for(let i=1;i<a.length;i++)e=a[i]*k+e*(1-k);return e;}
+function calcRSI(a,n=14){if(a.length<n+1)return 50;let g=0,l=0;for(let i=a.length-n;i<a.length;i++){const d=a[i]-a[i-1];d>0?g+=d:l-=d;}return l===0?100:100-100/(1+g/l);}
+function calcATR(cs,n=10){if(cs.length<n+1)return 0;let s=0;for(let i=cs.length-n;i<cs.length;i++){const c=cs[i],p=cs[i-1];s+=Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close));}return s/n;}
+
+function rsiSeries(closes, period=14){
+  const out = new Array(closes.length).fill(50);
+  if(closes.length <= period) return out;
+  let gain=0, loss=0;
+  for(let i=1;i<=period;i++){const d=closes[i]-closes[i-1]; if(d>0)gain+=d; else loss-=d;}
+  gain/=period; loss/=period;
+  out[period] = loss===0?100:100-100/(1+gain/loss);
+  for(let i=period+1;i<closes.length;i++){
+    const d=closes[i]-closes[i-1];
+    const g = d>0?d:0, l = d<0?-d:0;
+    gain = (gain*(period-1)+g)/period;
+    loss = (loss*(period-1)+l)/period;
+    out[i] = loss===0?100:100-100/(1+gain/loss);
+  }
+  return out;
+}
+
+function calcSuperTrend(cs,period=10,mult=3){
+  if(cs.length<period+1) return {dir:1, value:cs[cs.length-1]?.close||0};
+  let atr=calcATR(cs,period), hl2=(cs[cs.length-1].high+cs[cs.length-1].low)/2;
+  let upper=hl2+mult*atr, lower=hl2-mult*atr, dir=1, st=lower;
+  for(let i=Math.max(period,cs.length-60);i<cs.length;i++){
+    const a=calcATR(cs.slice(0,i+1),period), mid=(cs[i].high+cs[i].low)/2;
+    const u=mid+mult*a, l=mid-mult*a;
+    if(cs[i].close>upper) dir=1; else if(cs[i].close<lower) dir=-1;
+    st = dir===1 ? Math.max(lower,l) : Math.min(upper,u);
+    upper=u; lower=l;
+  }
+  return {dir, value:st};
+}
+
+function drawSuperTrend(){
+  if(!candles.length) return;
+  chart.removeOverlay({groupId:'st'});
+  const {dir,value}=calcSuperTrend(candles);
+  try{
+    chart.createOverlay({name:'priceLine',groupId:'st',points:[{value}],styles:{line:{color:dir===1?'#22c55e':'#ef4444',size:2,style:'dashed'}}});
+    const last=candles[candles.length-1];
+    chart.createOverlay({name:'simpleAnnotation',groupId:'st',points:[{timestamp:last.timestamp,value:last.high}],extendData:dir===1?'ST BUY':'ST SELL',styles:{text:{color:'#fff',backgroundColor:dir===1?'#16a34a':'#dc2626',size:11}}});
+  }catch(e){}
+  document.getElementById('stVal').textContent = (dir===1?'Өсу ↑':'Төмендеу ↓') + ' (' + value.toFixed(2) + ')';
+}
+
+function drawVWAP(){
+  if(!candles.length) return;
+  chart.removeOverlay({groupId:'vwap'});
+  let pv=0, vv=0;
+  candles.slice(-100).forEach(c=>{const tp=(c.high+c.low+c.close)/3; pv+=tp*c.volume; vv+=c.volume;});
+  const vwap = vv>0 ? pv/vv : candles[candles.length-1].close;
+  try{
+    chart.createOverlay({name:'priceLine',groupId:'vwap',points:[{value:vwap}],styles:{line:{color:'#facc15',size:2,style:'dashed'}}});
+    const last=candles[candles.length-1];
+    chart.createOverlay({name:'simpleAnnotation',groupId:'vwap',points:[{timestamp:last.timestamp,value:vwap}],extendData:'VWAP',styles:{text:{color:'#000',backgroundColor:'#facc15',size:10}}});
+  }catch(e){}
+  const price = candles[candles.length-1].close;
+  document.getElementById('vwapVal').textContent = vwap.toFixed(2) + (price>vwap?' (жоғары ↑)':' (төмен ↓)');
+}
+
+function drawSMC(){
+  if(candles.length<20) return;
+  chart.removeOverlay({groupId:'smc'});
+  const cs=candles.slice(-80);
+  let lastHigh=null,lastLow=null;
+  for(let i=3;i<cs.length-3;i++){
+    const isH = cs[i].high>cs[i-1].high&&cs[i].high>cs[i-2].high&&cs[i].high>cs[i+1].high&&cs[i].high>cs[i+2].high;
+    const isL = cs[i].low<cs[i-1].low&&cs[i].low<cs[i-2].low&&cs[i].low<cs[i+1].low&&cs[i].low<cs[i+2].low;
+    if(isH) lastHigh=cs[i]; if(isL) lastLow=cs[i];
+  }
+  const price = cs[cs.length-1].close;
+  let bosText = 'Бүйірлік';
+  try{
+    if(lastHigh && price>lastHigh.high){
+      bosText='BOS ↑';
+      chart.createOverlay({name:'priceLine',groupId:'smc',points:[{value:lastHigh.high}],styles:{line:{color:'#22c55e',size:1,style:'dashed'}}});
+      chart.createOverlay({name:'simpleAnnotation',groupId:'smc',points:[{timestamp:lastHigh.timestamp,value:lastHigh.high}],extendData:'BOS ↑',styles:{text:{color:'#000',backgroundColor:'#22c55e',size:11}}});
+    } else if(lastLow && price<lastLow.low){
+      bosText='BOS ↓';
+      chart.createOverlay({name:'priceLine',groupId:'smc',points:[{value:lastLow.low}],styles:{line:{color:'#ef4444',size:1,style:'dashed'}}});
+      chart.createOverlay({name:'simpleAnnotation',groupId:'smc',points:[{timestamp:lastLow.timestamp,value:lastLow.low}],extendData:'BOS ↓',styles:{text:{color:'#fff',backgroundColor:'#ef4444',size:11}}});
+    }
+  }catch(e){}
+  document.getElementById('smcVal').textContent = bosText;
+}
+
+const bot = {
+  running:false, balance:1000, initialBalance:1000, peakEquity:1000,
+  lot:0.01, consLoss:0, lastDirection:0, lastBarTime:0,
+  positions:[], total:0, wins:0, losses:0, deathLogged:false,
+  params:{startLot:0.01,mult:1.5,maxLot:1.0,tp:30,sl:500,maxPos:2}
+};
+
+function botLog(msg){
+  const el=document.getElementById('botLog');
+  const d=document.createElement('div');
+  d.textContent=msg;
+  el.appendChild(d);
+  if(el.children.length>120) el.removeChild(el.firstChild);
+  el.scrollTop=el.scrollHeight;
+}
+
+function normalizeLot(lot){
+  const s=bot.params.startLot, m=bot.params.maxLot;
+  lot=Math.round(lot*1000)/1000;
+  return Math.max(s, Math.min(m, lot));
+}
+
+function pointPrice(price){ return price * 0.0001; }
+
+function calcBotEquity(price){
+  let fl=0;
+  bot.positions.forEach(p=>{ fl += (price - p.entry) * p.dir * p.lot; });
+  return bot.balance + fl;
+}
+
+function updateBotUI(price){
+  if(price===undefined) price=candles[candles.length-1]?.close||0;
+  const eq=calcBotEquity(price);
+  document.getElementById('botLot').textContent=bot.lot.toFixed(3);
+  document.getElementById('botBal').textContent='$'+bot.balance.toFixed(2)+' / $'+eq.toFixed(2);
+  const wr=bot.total>0?(bot.wins/bot.total*100):0;
+  document.getElementById('botStats').textContent=bot.total+' / '+wr.toFixed(1)+'%';
+  document.getElementById('botStatus').textContent=bot.running?'ІСКЕ ҚОСУЛЫ ●':'ӨШІРУЛІ';
+  document.getElementById('botStatus').style.color=bot.running?'#22c55e':'#94a3b8';
+}
+
+function closeBotPos(idx, exitPrice, reason){
+  const p=bot.positions[idx];
+  const pnl=(exitPrice-p.entry)*p.dir*p.lot;
+  bot.balance+=pnl;
+  bot.total++;
+  bot.positions.splice(idx,1);
+
+  if(pnl<0){
+    bot.consLoss++; bot.losses++;
+    bot.lot=normalizeLot(Math.min(bot.params.maxLot, bot.lot*bot.params.mult));
+    botLog('❌ ЗАЛАЛ #'+bot.total+' ('+pnl.toFixed(2)+'$) | '+reason+' | Серия: '+bot.consLoss+' | Келесі лот: '+bot.lot.toFixed(3));
+    if(bot.consLoss===5) botLog('⚠️ ҚАУІПТІ: 5 залал қатарынан.');
+    if(bot.consLoss===8) botLog('💀 АПАТ ЖАҚЫН: 8 залал қатарынан.');
+  }else if(pnl>0){
+    bot.wins++; bot.consLoss=0;
+    bot.lot=normalizeLot(bot.params.startLot);
+    botLog('✅ ПАЙДА +'+pnl.toFixed(2)+'$ | '+reason);
+  }
+  updateBotUI();
+}
+
+function botOnBar(bar){
+  if(!bot.running) { updateBotUI(bar.close); return; }
+
+  for(let i=bot.positions.length-1; i>=0; i--){
+    const p=bot.positions[i];
+    if(p.dir===1){
+      if(bar.low<=p.sl){ closeBotPos(i,p.sl,'SL'); continue; }
+      if(bar.high>=p.tp){ closeBotPos(i,p.tp,'TP'); continue; }
+    }else{
+      if(bar.high>=p.sl){ closeBotPos(i,p.sl,'SL'); continue; }
+      if(bar.low<=p.tp){ closeBotPos(i,p.tp,'TP'); continue; }
+    }
+  }
+
+  const newBar = (bar.timestamp !== bot.lastBarTime);
+  if(newBar){
+    bot.lastBarTime = bar.timestamp;
+    const closedCloses = candles.slice(0,-1).map(c=>c.close);
+    const rsiArr = rsiSeries(closedCloses,14);
+    const rsi = rsiArr[rsiArr.length-1] ?? 50;
+    const buyOk = rsi < 55, sellOk = rsi > 45;
+    let s='КҮТУ';
+    if(buyOk && sellOk) s='45–55 аймақ — кезекпен hedge';
+    else if(buyOk) s='BUY (RSI<55)';
+    else if(sellOk) s='SELL (RSI>45)';
+    document.getElementById('botSig').textContent = s+' | RSI '+rsi.toFixed(1);
+
+    if(bot.positions.length < bot.params.maxPos){
+      const openBuys=bot.positions.filter(p=>p.dir===1).length;
+      const openSells=bot.positions.filter(p=>p.dir===-1).length;
+      const canBuy = buyOk && openBuys===0;
+      const canSell = sellOk && openSells===0;
+
+      let doBuy=false, doSell=false;
+      if(canBuy && canSell){
+        if(bot.lastDirection===1) doSell=true; else doBuy=true;
+      } else if(canBuy) doBuy=true;
+      else if(canSell) doSell=true;
+
+      if(doBuy || doSell){
+        const entry=bar.close;
+        const pp=pointPrice(entry);
+        const slDist=bot.params.sl*pp, tpDist=bot.params.tp*pp;
+        const pos = doBuy
+          ? {dir:1, entry, sl:entry-slDist, tp:entry+tpDist, lot:bot.lot}
+          : {dir:-1, entry, sl:entry+slDist, tp:entry-tpDist, lot:bot.lot};
+        bot.positions.push(pos);
+        bot.lastDirection=pos.dir;
+        botLog((doBuy?'BUY ':'SELL ')+pos.lot.toFixed(3)+' @ '+entry.toFixed(2));
+        updateBotUI(entry);
+      }
+    }
+  }
+
+  const eq=calcBotEquity(bar.close);
+  if(eq>bot.peakEquity) bot.peakEquity=eq;
+  if(!bot.deathLogged && bot.peakEquity>0){
+    const dd=(bot.peakEquity-eq)/bot.peakEquity*100;
+    if(dd>=50){ bot.deathLogged=true; botLog('💀 ПРОСАДКА 50%+ пиктен!'); }
+  }
+  if(eq<=0){ botLog('💀 БАЛАНС НӨЛ — БОТ ҚҰЛАДЫ.'); bot.running=false; }
+  updateBotUI(bar.close);
+}
+
+function readBotParams(){
+  bot.params.startLot=Math.max(0.001, Number(document.getElementById('inpStartLot').value)||0.01);
+  bot.params.mult=Math.max(1, Number(document.getElementById('inpMult').value)||1.5);
+  bot.params.maxLot=Math.max(bot.params.startLot, Number(document.getElementById('inpMaxLot').value)||1.0);
+  bot.params.tp=Math.max(1, Number(document.getElementById('inpTP').value)||30);
+  bot.params.sl=Math.max(1, Number(document.getElementById('inpSL').value)||500);
+  bot.params.maxPos=Math.max(1, Math.floor(Number(document.getElementById('inpMaxPos').value)||2));
+}
+
+function toggleBot(){
+  if(bot.running){
+    bot.running=false;
+    botLog('⏹ LIVE DEMO тоқтатылды.');
+    updateBotUI();
+    return;
+  }
+  readBotParams();
+  bot.lot=normalizeLot(bot.params.startLot);
+  bot.running=true;
+  bot.lastBarTime=candles[candles.length-1]?.timestamp||0;
+  botLog('▶ BG_FakeMagic v4.1 LIVE DEMO қосылды. TP='+bot.params.tp+' SL='+bot.params.sl);
+  updateBotUI();
+}
+
+function resetBot(){
+  bot.running=false;
+  bot.balance=bot.initialBalance=1000;
+  bot.peakEquity=1000;
+  bot.lot=bot.params.startLot;
+  bot.consLoss=0; bot.lastDirection=0; bot.lastBarTime=0;
+  bot.positions=[]; bot.total=0; bot.wins=0; bot.losses=0; bot.deathLogged=false;
+  document.getElementById('botLog').innerHTML='';
+  document.getElementById('botSummary').innerHTML='';
+  botLog('↺ Баланс $1000-ге қайтарылды.');
+  updateBotUI();
+}
+
+function runBotBacktest(){
+  readBotParams();
+  const logEl=document.getElementById('botLog'), sumEl=document.getElementById('botSummary');
+  logEl.innerHTML=''; sumEl.innerHTML='';
+  if(candles.length<40){ logEl.textContent='Дерек жеткіліксіз'; return; }
+
+  const closes=candles.map(c=>c.close);
+  const rsiArr=rsiSeries(closes,14);
+  const P=bot.params;
+
+  let balance=1000, peak=1000, lot=P.startLot, consLoss=0, lastDir=0;
+  let total=0, wins=0, losses=0, deathLogged=false, positions=[], logs=[];
+  const pushLog=(s)=>{ logs.push(s); };
+
+  pushLog('BG_FakeMagic v4.1 — БЭКТЕСТ. Баланс: $1000');
+
+  function closePos(pos, exitPrice, reason){
+    const pnl=(exitPrice-pos.entry)*pos.dir*pos.lot;
+    balance+=pnl; total++;
+    if(pnl<0){
+      consLoss++; losses++;
+      lot=Math.min(P.maxLot, lot*P.mult);
+      pushLog('❌ ЗАЛАЛ #'+total+' ('+pnl.toFixed(2)+'$) | '+reason+' | Серия: '+consLoss+' | Келесі лот: '+lot.toFixed(3));
+    }else if(pnl>0){
+      wins++; consLoss=0; lot=P.startLot;
+      pushLog('✅ ПАЙДА +'+pnl.toFixed(2)+'$ | '+reason);
+    }
+  }
+
+  for(let i=15; i<candles.length-1; i++){
+    const bar=candles[i];
+    for(let j=positions.length-1; j>=0; j--){
+      const pos=positions[j];
+      let hit=false, exit=0, reason='';
+      if(pos.dir===1){
+        if(bar.low<=pos.sl){ hit=true; exit=pos.sl; reason='SL'; }
+        else if(bar.high>=pos.tp){ hit=true; exit=pos.tp; reason='TP'; }
+      } else {
+        if(bar.high>=pos.sl){ hit=true; exit=pos.sl; reason='SL'; }
+        else if(bar.low<=pos.tp){ hit=true; exit=pos.tp; reason='TP'; }
+      }
+      if(hit){ closePos(pos, exit, reason); positions.splice(j,1); }
+    }
+
+    if(positions.length < P.maxPos){
+      const openBuys=positions.filter(p=>p.dir===1).length;
+      const openSells=positions.filter(p=>p.dir===-1).length;
+      const rsi = rsiArr[i-1] ?? 50;
+      const canBuy = rsi < 55 && openBuys===0;
+      const canSell = rsi > 45 && openSells===0;
+      let doBuy=false, doSell=false;
+      if(canBuy && canSell){
+        if(lastDir===1) doSell=true; else doBuy=true;
+      } else if(canBuy) doBuy=true;
+      else if(canSell) doSell=true;
+
+      if(doBuy || doSell){
+        const entry=bar.close;
+        const pp=pointPrice(entry);
+        const slDist=P.sl*pp, tpDist=P.tp*pp;
+        const pos=doBuy
+          ? {dir:1, entry, sl:entry-slDist, tp:entry+tpDist, lot}
+          : {dir:-1, entry, sl:entry+slDist, tp:entry-tpDist, lot};
+        positions.push(pos);
+        lastDir=pos.dir;
+        pushLog((doBuy?'BUY ':'SELL ')+lot.toFixed(3)+' @ '+entry.toFixed(2));
+      }
+    }
+
+    let floating=0;
+    positions.forEach(pos=>{ floating += (bar.close-pos.entry)*pos.dir*pos.lot; });
+    const equity=balance+floating;
+    if(equity>peak) peak=equity;
+    if(!deathLogged && peak>0 && (peak-equity)/peak*100>=50){ deathLogged=true; pushLog('💀 ПРОСАДКА 50%+ пиктен!'); }
+    if(balance<=0){ pushLog('💀 БАЛАНС НӨЛ.'); break; }
+  }
+
+  const last=candles[candles.length-1];
+  positions.forEach(pos=>closePos(pos,last.close,'Close'));
+
+  const ret=(balance-1000)/1000*100;
+  const wr=total>0?wins/total*100:0;
+  sumEl.innerHTML='Сделкалар: <b>'+total+'</b> | W: <b style="color:#22c55e">'+wins+'</b> L: <b style="color:#ef4444">'+losses+'</b> | Винрейт: <b>'+wr.toFixed(1)+'%</b><br>Баланс: <b>$'+balance.toFixed(2)+'</b> | Қайтарым: <b>'+ret.toFixed(1)+'%</b>';
+  logEl.innerHTML=logs.map(s=>'<div>'+s+'</div>').join('');
+}
+
+async function loadMarketMood(){
+  try{
+    const r=await fetch('https://api.alternative.me/fng/?limit=1');
+    const d=await r.json();
+    const v=d.data[0];
+    document.getElementById('fg').textContent=v.value+' — '+(v.value_classification||'');
+  }catch(e){ document.getElementById('fg').textContent='Қолжетімсіз'; }
+
+  try{
+    const sym=document.getElementById('sym').value;
+    const r=await fetch('https://fapi.binance.com/fapi/v1/premiumIndex?symbol='+sym);
+    const d=await r.json();
+    document.getElementById('funding').textContent=(Number(d.lastFundingRate)*100).toFixed(4)+'%';
+  }catch(e){ document.getElementById('funding').textContent='Қолжетімсіз'; }
+}
+
+function updateAnalysis(){
+  if(!candles.length) return;
+  const closes=candles.map(c=>c.close), price=closes[closes.length-1];
+  const ma20=calcMA(closes,20), ma50=calcMA(closes,50), rsi=calcRSI(closes.slice(0,-1),14);
+  const ema12=calcEMA(closes.slice(-60),12), ema26=calcEMA(closes.slice(-60),26), macdVal=ema12-ema26;
+  const sup=Math.min(...candles.slice(-20).map(c=>c.low)), res=Math.max(...candles.slice(-20).map(c=>c.high));
+
+  document.getElementById('rsi').textContent=rsi.toFixed(1);
+  document.getElementById('macd').textContent=macdVal>0?'Бычий (+)':'Медвежий (-)';
+  document.getElementById('sr').textContent=sup.toFixed(2)+' / '+res.toFixed(2);
+  const up=ma20&&ma50&&price>ma20&&ma20>ma50, down=ma20&&ma50&&price<ma20&&ma20<ma50;
+  document.getElementById('trend').textContent=up?'Өсу ↑':down?'Құлдырау ↓':'Бүйірлік ↔';
+
+  const st=calcSuperTrend(candles);
+  let score=0;
+  if(up)score+=2; if(down)score-=2;
+  if(st.dir===1)score+=1; else score-=1;
+  if(rsi<32)score+=1; if(rsi>68)score-=1;
+  if(macdVal>0)score+=1; else score-=1;
+
+  const sigEl=document.getElementById('sig');
+  if(score>=3){sigEl.textContent='КҮШТІ ҚҰПТАУ (BUY)';sigEl.className='sig buy';}
+  else if(score<=-3){sigEl.textContent='КҮШТІ САТУ (SELL)';sigEl.className='sig sell';}
+  else if(score>0){sigEl.textContent='Әлсіз ҚҰПТАУ / КҮТУ';sigEl.className='sig wait';}
+  else if(score<0){sigEl.textContent='Әлсіз САТУ / КҮТУ';sigEl.className='sig sell';}
+  else {sigEl.textContent='КҮТУ (WAIT)';sigEl.className='sig wait';}
+
+  if(custom.ST) drawSuperTrend();
+  if(custom.VWAP) drawVWAP();
+  if(custom.SMC) drawSMC();
+}
+
+function connectWS(symbol, interval){
+  if(ws){ try{ws.close();}catch(e){} ws=null; }
+  try{
+    ws=new WebSocket('wss://stream.binance.com:9443/ws/'+symbol.toLowerCase()+'@kline_'+interval);
+    ws.onopen=()=>{ document.getElementById('liveBadge').textContent='● LIVE'; document.getElementById('liveBadge').style.color='#22c55e'; };
+    ws.onmessage=(ev)=>{
+      const msg=JSON.parse(ev.data);
+      if(!msg.k) return;
+      const k=msg.k;
+      const c={timestamp:k.t,open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v};
+      const last=candles[candles.length-1];
+      if(last && last.timestamp===c.timestamp){
+        candles[candles.length-1]=c;
+        try{chart.updateData(c);}catch(e){chart.applyNewData(candles);}
+      }else{
+        candles.push(c);
+        if(candles.length>300) candles.shift();
+        try{chart.updateData(c);}catch(e){chart.applyNewData(candles);}
+      }
+      updateAnalysis();
+      if(bot.running) botOnBar(c);
+      else updateBotUI(c.close);
+    };
+    ws.onerror=()=>{ document.getElementById('liveBadge').textContent='● OFFLINE'; document.getElementById('liveBadge').style.color='#ef4444'; };
+    ws.onclose=()=>{ setTimeout(()=>connectWS(document.getElementById('sym').value, document.getElementById('tf').value), 4000); };
+  }catch(e){}
+}
+
+async function load(){
+  const symbol=document.getElementById('sym').value, interval=document.getElementById('tf').value;
+  try{
+    const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+symbol+'&interval='+interval+'&limit=250');
+    const raw=await r.json();
+    candles=raw.map(k=>({timestamp:Number(k[0]),open:Number(k[1]),high:Number(k[2]),low:Number(k[3]),close:Number(k[4]),volume:Number(k[5])}));
+  }catch(e){
+    candles=[]; let p=65000, now=Date.now();
+    for(let i=200;i>=0;i--){const o=p,c=p+(Math.random()-0.5)*400;candles.push({timestamp:now-i*3600000,open:o,high:Math.max(o,c)+100,low:Math.min(o,c)-100,close:c,volume:Math.random()*100});p=c;}
+  }
+  chart.applyNewData(candles);
+  updateAnalysis();
+  updateBotUI();
+  loadMarketMood();
+  connectWS(symbol, interval);
+}
+
+async function aiAnalyze(){
+  const out=document.getElementById('aiOut');
+  const symbol=document.getElementById('sym').value;
+  const price=candles[candles.length-1]?.close;
+  const st=calcSuperTrend(candles);
+  const summary='Символ:'+symbol+', Баға:'+price+', Тренд:'+document.getElementById('trend').textContent+', SuperTrend:'+(st.dir===1?'BUY':'SELL')+', RSI:'+document.getElementById('rsi').textContent+', MACD:'+document.getElementById('macd').textContent+', Сигнал:'+document.getElementById('sig').textContent;
+
+  let key=localStorage.getItem("zerek_key");
+  if(!key){ key=prompt("Gemini API кілтін қой (тек AIza.../AQ... деп басталатын кілт):"); if(!key)return; localStorage.setItem("zerek_key", key.trim()); }
+  out.textContent="🤖 Ойланып жатыр...";
+  try{
+    const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",{
+      method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
+      body:JSON.stringify({contents:[{parts:[{text:"Сен кәсіби трейдер-талдаушысың. Мына техникалық деректер бойынша қазақ тілінде қысқа стратегия жаз (тренд, кіру, стоп-лосс, мақсат, тәуекел): "+summary}]}]})
+    });
+    const d=await res.json();
+    out.textContent=d.candidates?.[0]?.content?.parts?.[0]?.text || ("Қате: "+(d.error?.message||"жауап жоқ"));
+  }catch(e){ out.textContent="Желі қатесі 😔"; }
+}
+
+load();
+</script>
+</body>
+</html>
